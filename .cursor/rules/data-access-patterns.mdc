@@ -1,0 +1,51 @@
+---
+description: Data retrieval happens in Server Components; all inserts, updates, and deletes happen in Server Actions
+alwaysApply: true
+---
+
+# Data Access Patterns
+
+- **Retrieval** (reads) must be done in **Server Components** (`async` components in `src/app`), calling Drizzle directly. Do not read data in Client Components, Route Handlers, or `useEffect`.
+- **Mutations** (insert, update, delete) must be done only in **Server Actions** (files marked `"use server"`). Never write to the database from a Server Component, Client Component, or Route Handler.
+- Client Components call Server Actions to mutate data, then refresh with `revalidatePath` or `revalidateTag` as needed.
+- Every Server Action must validate its input with Zod and have a TypeScript type (see `zod-validation.mdc`).
+
+## Example
+
+```tsx
+// src/app/decks/page.tsx — ✅ GOOD: read in a Server Component
+import { auth } from "@clerk/nextjs/server";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { decksTable } from "@/db/schema";
+
+export default async function DecksPage() {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
+  const decks = await db
+    .select()
+    .from(decksTable)
+    .where(eq(decksTable.userId, userId));
+
+  return <DeckList decks={decks} />;
+}
+```
+
+```ts
+// src/app/decks/actions.ts — ✅ GOOD: write in a Server Action
+"use server";
+
+import { db } from "@/db";
+import { decksTable } from "@/db/schema";
+import { createDeckSchema, type CreateDeckInput } from "./schemas";
+
+export async function createDeck(input: CreateDeckInput) {
+  const data = createDeckSchema.parse(input);
+  // ...auth check + db.insert(decksTable).values(...)
+}
+
+// ❌ BAD — mutating from a Client Component or Route Handler
+// await db.delete(decksTable).where(eq(decksTable.id, id));  // inside "use client" file or app/api route
+// ❌ BAD — reading in a Client Component with useEffect + fetch
+```

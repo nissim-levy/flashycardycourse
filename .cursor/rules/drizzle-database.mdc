@@ -1,0 +1,39 @@
+---
+description: Enforce Drizzle ORM schema and queries for all database interactions
+alwaysApply: true
+---
+
+# Drizzle ORM for All Database Interactions
+
+All database reads, writes, and schema changes must use **Drizzle ORM** with the shared client in `src/db/index.ts` and the schema in `src/db/schema.ts`.
+
+## Rules
+
+- Import `db` from `@/db` — never create ad-hoc database clients or raw Postgres/Neon connections.
+- Import tables (`decksTable`, `cardsTable`) from `@/db/schema` — never hardcode table/column names or write raw SQL strings (`sql` / `db.execute`) unless a query cannot be expressed with Drizzle's query builder.
+- Use Drizzle query builders (`db.select`, `db.insert`, `db.update`, `db.delete`) and operators (`eq`, `and`, `desc`, etc. from `drizzle-orm`).
+- Always filter user-owned records (such as `decksTable.userId`) using Drizzle conditions rather than string interpolation.
+- Update `src/db/schema.ts` for any schema changes and sync with `npx drizzle-kit push` (configured in `drizzle.config.ts`).
+
+## Example
+
+```ts
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { cardsTable, decksTable } from "@/db/schema";
+
+// ✅ GOOD
+const decks = await db
+  .select()
+  .from(decksTable)
+  .where(eq(decksTable.userId, userId));
+
+await db.insert(cardsTable).values({
+  deckId: decks[0].id,
+  front: "Question",
+  back: "Answer",
+});
+
+// ❌ BAD — raw SQL or ad-hoc connection
+// await sql`SELECT * FROM decks WHERE user_id = ${userId}`;
+```

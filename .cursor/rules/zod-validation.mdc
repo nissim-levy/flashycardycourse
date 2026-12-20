@@ -1,0 +1,46 @@
+---
+description: All data validation uses Zod; Server Action inputs need a Zod schema and a TypeScript type, never FormData
+alwaysApply: true
+---
+
+# Zod Validation and Typed Server Action Inputs
+
+- **All data validation must use Zod.** Do not write manual `if` checks or hand-rolled validators for input data.
+- Every Server Action must validate its arguments with a Zod schema (`schema.parse` or `safeParse`) before using them.
+- Every Server Action parameter must have an explicit TypeScript type, derived from its Zod schema with `z.infer` (`z.input` if the raw input type is needed).
+- **Never use `FormData` as the parameter type.** Pass plain typed objects instead. Convert form fields to a typed object on the client before calling the action.
+- Keep schemas in a `schemas.ts` file next to the feature (e.g. `src/app/decks/schemas.ts`) so Client and Server code share them.
+
+## Example
+
+```ts
+// src/app/decks/schemas.ts
+import { z } from "zod";
+
+export const createDeckSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(100),
+  description: z.string().max(500).optional(),
+});
+
+export type CreateDeckInput = z.infer<typeof createDeckSchema>;
+```
+
+```ts
+// src/app/decks/actions.ts
+"use server";
+
+import { createDeckSchema, type CreateDeckInput } from "./schemas";
+
+export async function createDeck(input: CreateDeckInput) {
+  const data = createDeckSchema.parse(input); // ✅ validated with Zod
+  // ...
+}
+
+// ❌ BAD — FormData as the type, no Zod validation
+// export async function createDeck(formData: FormData) {
+//   const name = formData.get("name");
+// }
+
+// ❌ BAD — untyped / unvalidated argument
+// export async function createDeck(input: any) { ... }
+```

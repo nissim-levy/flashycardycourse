@@ -1,0 +1,44 @@
+---
+description: Enforce Clerk authentication and strict per-user data isolation
+alwaysApply: true
+---
+
+# Clerk Auth & User Data Isolation
+
+All authentication is handled by **Clerk** (`@clerk/nextjs`, `@clerk/nextjs/server`, and `src/proxy.ts` via `clerkMiddleware()`). Do not build custom auth, sessions, or password flows.
+
+## Rules
+
+- **Verify auth on the server**: Call `const { userId } = await auth()` from `@clerk/nextjs/server` in every Server Component, Server Action, and Route Handler that accesses user data. If `!userId`, reject immediately (return `401` in API routes, redirect, or throw).
+- **Never trust client-supplied identity**: Never accept `userId` from request bodies, query params, route params, or form data. Always use the `userId` returned by `auth()`.
+- **Scope every deck query by `userId`**: Every `select`, `update`, and `delete` on `decksTable` must filter by `eq(decksTable.userId, userId)` (combined with `and(...)` when targeting a specific `id`). On `insert`, always set `userId` from `auth()`.
+- **Verify deck ownership for cards**: `cardsTable` has no `userId` column—it references `decksTable.id`. Before reading, creating, updating, or deleting cards, join with `decksTable` (filtering `eq(decksTable.userId, userId)`) or confirm the parent deck belongs to `userId`.
+- **Fail closed**: Return `404` (or `null`) when a record does not exist or belongs to another user, so unauthorized users cannot access or enumerate other users' data.
+
+## Example
+
+```ts
+import { auth } from "@clerk/nextjs/server";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { cardsTable, decksTable } from "@/db/schema";
+
+// ✅ GOOD — server-verified userId + ownership filter
+const { userId } = await auth();
+if (!userId) throw new Error("Unauthorized");
+
+const [deck] = await db
+  .select()
+  .from(decksTable)
+  .where(and(eq(decksTable.id, deckId), eq(decksTable.userId, userId)));
+
+if (!deck) return null;
+
+const cards = await db
+  .select()
+  .from(cardsTable)
+  .where(eq(cardsTable.deckId, deck.id));
+
+// ❌ BAD — missing userId filter (exposes other users' data)
+// const [deck] = await db.select().from(decksTable).where(eq(decksTable.id, deckId));
+```

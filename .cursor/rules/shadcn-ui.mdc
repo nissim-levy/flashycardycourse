@@ -1,0 +1,48 @@
+---
+alwaysApply: true
+---
+# shadcn/ui for All UI
+
+This project uses **shadcn/ui** for every UI element. Do not build buttons, inputs, dialogs, cards, and similar elements from raw HTML or custom styling when a shadcn component exists.
+
+## 1. Check whether shadcn is initialized
+
+- Look for `components.json` in the project root.
+- If it is missing, run the init command once:
+
+```bash
+npx shadcn@latest init
+```
+
+- If it exists, do **not** run `init` again. It overwrites the existing configuration.
+
+Current configuration (from `components.json`): style `base-nova`, built on Base UI (`@base-ui/react`), not Radix. Base color `neutral`, CSS variables enabled, icon library `lucide`, RSC and TSX enabled.
+
+## 2. Add a component only when it is missing
+
+- Before using a component, check whether `src/components/ui/<name>.tsx` exists.
+- If it does not exist, install it:
+
+```bash
+npx shadcn@latest add <component-name>
+```
+
+For example, to install the button component:
+
+```bash
+npx shadcn@latest add button
+```
+
+- Install all needed components before writing the UI that uses them. Do not hand-write a copy of a shadcn component.
+
+## 3. Import and use components
+
+- Import from the `@/components/ui` alias, for example `import { Button } from "@/components/ui/button"`.
+- Use the component's variants and sizes (for example `variant="outline"`, `size="sm"`) instead of custom classes that imitate them.
+- Use `lucide-react` for icons, matching the project's icon library setting.
+- Base UI components compose with the `render` prop, not Radix's `asChild`.
+
+## 4. Do not overwrite existing components
+
+- Do not run `npx shadcn@latest add <name>` for a component that already exists in `src/components/ui/`, unless the user asks for it. Adding again can overwrite local changes.
+- If a component needs customization, edit the file in `src/components/ui/` directly or wrap it in a feature component.

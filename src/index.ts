@@ -5,7 +5,7 @@ import { cardsTable, decksTable } from "./db/schema";
 
 config({ path: ".env.local" });
 config();
-
+ 
 const db = drizzle(process.env.DATABASE_URL!);
 
 async function main() {

@@ -27,6 +27,19 @@ export async function insertDeck(values: {
   return deck;
 }
 
+export async function updateDeck(
+  deckId: number,
+  userId: string,
+  values: { name: string; description: string | null },
+) {
+  const [deck] = await db
+    .update(decksTable)
+    .set({ ...values, updatedAt: new Date() })
+    .where(and(eq(decksTable.id, deckId), eq(decksTable.userId, userId)))
+    .returning();
+  return deck ?? null;
+}
+
 export async function deleteDeck(deckId: number, userId: string) {
   const [deck] = await db
     .delete(decksTable)

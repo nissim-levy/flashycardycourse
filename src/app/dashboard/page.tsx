@@ -1,4 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   Card,
@@ -41,19 +42,25 @@ export default async function DashboardPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {decks.map((deck) => (
-            <Card key={deck.id}>
-              <CardHeader>
-                <CardTitle>{deck.name}</CardTitle>
-                {deck.description && (
-                  <CardDescription>{deck.description}</CardDescription>
-                )}
-              </CardHeader>
-              <CardContent>
-                <p className="text-xs text-muted-foreground">
-                  Updated {deck.updatedAt.toLocaleDateString()}
-                </p>
-              </CardContent>
-            </Card>
+            <Link
+              key={deck.id}
+              href={`/decks/${deck.id}`}
+              className="block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Card className="h-full transition-colors hover:bg-muted/50">
+                <CardHeader>
+                  <CardTitle>{deck.name}</CardTitle>
+                  {deck.description && (
+                    <CardDescription>{deck.description}</CardDescription>
+                  )}
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xs text-muted-foreground">
+                    Updated {deck.updatedAt.toLocaleDateString()}
+                  </p>
+                </CardContent>
+              </Card>
+            </Link>
           ))}
         </div>
       )}

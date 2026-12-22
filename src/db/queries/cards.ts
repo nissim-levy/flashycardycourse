@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { cardsTable, decksTable } from "@/db/schema";
 import { getDeckById } from "./decks";
@@ -19,7 +19,8 @@ export async function getCardsByDeckId(deckId: number, userId: string) {
         eq(cardsTable.deckId, deckId),
         inArray(cardsTable.deckId, deckIdsOwnedBy(userId)),
       ),
-    );
+    )
+    .orderBy(asc(cardsTable.id));
 }
 
 export async function insertCards(
@@ -44,6 +45,19 @@ export async function updateCard(
   const [card] = await db
     .update(cardsTable)
     .set({ ...values, updatedAt: new Date() })
+    .where(
+      and(
+        eq(cardsTable.id, cardId),
+        inArray(cardsTable.deckId, deckIdsOwnedBy(userId)),
+      ),
+    )
+    .returning();
+  return card ?? null;
+}
+
+export async function deleteCard(cardId: number, userId: string) {
+  const [card] = await db
+    .delete(cardsTable)
     .where(
       and(
         eq(cardsTable.id, cardId),

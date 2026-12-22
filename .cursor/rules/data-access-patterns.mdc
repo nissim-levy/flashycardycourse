@@ -1,51 +1,78 @@
 ---
-description: Data retrieval happens in Server Components; all inserts, updates, and deletes happen in Server Actions
+description: Data retrieval in Server Components and mutations in Server Actions, all via helper functions in src/db/queries
 alwaysApply: true
 ---
 
 # Data Access Patterns
 
-- **Retrieval** (reads) must be done in **Server Components** (`async` components in `src/app`), calling Drizzle directly. Do not read data in Client Components, Route Handlers, or `useEffect`.
-- **Mutations** (insert, update, delete) must be done only in **Server Actions** (files marked `"use server"`). Never write to the database from a Server Component, Client Component, or Route Handler.
+- **All database reads and mutations must live in helper functions under `src/db/queries/`** (e.g. `src/db/queries/decks.ts`, `src/db/queries/cards.ts`). Do not import `db` or write Drizzle queries directly in Server Components, Server Actions, Client Components, or Route Handlers.
+- **Retrieval** (reads) must be done in **Server Components** (`async` components in `src/app`), calling query helpers from `@/db/queries/*`. Do not read data in Client Components, Route Handlers, or `useEffect`.
+- **Mutations** (insert, update, delete) must be done only in **Server Actions** (files marked `"use server"`), calling mutation helpers from `@/db/queries/*`. Never write to the database from a Server Component, Client Component, or Route Handler.
 - Client Components call Server Actions to mutate data, then refresh with `revalidatePath` or `revalidateTag` as needed.
 - Every Server Action must validate its input with Zod and have a TypeScript type (see `zod-validation.mdc`).
 
 ## Example
 
-```tsx
-// src/app/decks/page.tsx — ✅ GOOD: read in a Server Component
-import { auth } from "@clerk/nextjs/server";
+```ts
+// src/db/queries/decks.ts — ✅ GOOD: Drizzle queries encapsulated in src/db/queries
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { decksTable } from "@/db/schema";
+
+export async function getDecksByUserId(userId: string) {
+  return db
+    .select()
+    .from(decksTable)
+    .where(eq(decksTable.userId, userId));
+}
+
+export async function insertDeck(values: {
+  userId: string;
+  name: string;
+  description?: string;
+}) {
+  const [deck] = await db.insert(decksTable).values(values).returning();
+  return deck;
+}
+```
+
+```tsx
+// src/app/decks/page.tsx — ✅ GOOD: Server Component calls a db/queries helper
+import { auth } from "@clerk/nextjs/server";
+import { getDecksByUserId } from "@/db/queries/decks";
 
 export default async function DecksPage() {
   const { userId } = await auth();
   if (!userId) throw new Error("Unauthorized");
 
-  const decks = await db
-    .select()
-    .from(decksTable)
-    .where(eq(decksTable.userId, userId));
+  const decks = await getDecksByUserId(userId);
 
   return <DeckList decks={decks} />;
 }
 ```
 
 ```ts
-// src/app/decks/actions.ts — ✅ GOOD: write in a Server Action
+// src/app/decks/actions.ts — ✅ GOOD: Server Action validates input and calls a db/queries helper
 "use server";
 
-import { db } from "@/db";
-import { decksTable } from "@/db/schema";
+import { auth } from "@clerk/nextjs/server";
+import { revalidatePath } from "next/cache";
+import { insertDeck } from "@/db/queries/decks";
 import { createDeckSchema, type CreateDeckInput } from "./schemas";
 
 export async function createDeck(input: CreateDeckInput) {
+  const { userId } = await auth();
+  if (!userId) throw new Error("Unauthorized");
+
   const data = createDeckSchema.parse(input);
-  // ...auth check + db.insert(decksTable).values(...)
+  const deck = await insertDeck({ userId, ...data });
+
+  revalidatePath("/decks");
+  return deck;
 }
 
-// ❌ BAD — mutating from a Client Component or Route Handler
-// await db.delete(decksTable).where(eq(decksTable.id, id));  // inside "use client" file or app/api route
+// ❌ BAD — calling db directly in a Server Component, Server Action, Client Component, or Route Handler
+// await db.select().from(decksTable).where(eq(decksTable.userId, userId));
+// await db.delete(decksTable).where(eq(decksTable.id, id));
 // ❌ BAD — reading in a Client Component with useEffect + fetch
 ```

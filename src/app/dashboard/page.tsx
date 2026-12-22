@@ -1,5 +1,4 @@
 import { auth } from "@clerk/nextjs/server";
-import { desc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import {
   Card,
@@ -8,8 +7,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { db } from "@/db";
-import { decksTable } from "@/db/schema";
+import { getDecksByUserId } from "@/db/queries/decks";
+
+export const instant = false;
 
 export default async function DashboardPage() {
   const { userId } = await auth();
@@ -18,11 +18,7 @@ export default async function DashboardPage() {
     redirect("/");
   }
 
-  const decks = await db
-    .select()
-    .from(decksTable)
-    .where(eq(decksTable.userId, userId))
-    .orderBy(desc(decksTable.updatedAt));
+  const decks = await getDecksByUserId(userId);
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-6 py-8">

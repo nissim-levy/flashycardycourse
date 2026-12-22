@@ -3,6 +3,8 @@ import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
+export const instant = false;
+
 export default async function Home() {
   const { userId } = await auth();
 

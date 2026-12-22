@@ -1,47 +1,37 @@
 import { config } from "dotenv";
-import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/postgres/neon-http";
-import { cardsTable, decksTable } from "./db/schema";
 
 config({ path: ".env.local" });
 config();
- 
-const db = drizzle(process.env.DATABASE_URL!);
 
 async function main() {
-  const newDeck: typeof decksTable.$inferInsert = {
-    userId: "user_example_123",
+  const { insertDeck, deleteDeck } = await import("./db/queries/decks");
+  const { insertCards, getCardsByDeckId, updateCard } = await import(
+    "./db/queries/cards"
+  );
+
+  const userId = "user_example_123";
+
+  const deck = await insertDeck({
+    userId,
     name: "Indonesian from English",
     description: "Basic Indonesian vocabulary",
-  };
-
-  const [deck] = await db.insert(decksTable).values(newDeck).returning();
+  });
   console.log("New deck created:", deck);
 
-  const newCards: (typeof cardsTable.$inferInsert)[] = [
-    { deckId: deck.id, front: "Dog", back: "Anjing" },
-    { deckId: deck.id, front: "Cat", back: "Kucing" },
-  ];
-
-  const insertedCards = await db
-    .insert(cardsTable)
-    .values(newCards)
-    .returning();
+  const insertedCards = await insertCards(deck.id, userId, [
+    { front: "Dog", back: "Anjing" },
+    { front: "Cat", back: "Kucing" },
+  ]);
+  if (!insertedCards) throw new Error("Deck not found");
   console.log("New cards created:", insertedCards);
 
-  const deckCards = await db
-    .select()
-    .from(cardsTable)
-    .where(eq(cardsTable.deckId, deck.id));
+  const deckCards = await getCardsByDeckId(deck.id, userId);
   console.log("Cards in deck:", deckCards);
 
-  await db
-    .update(cardsTable)
-    .set({ back: "Anjing (dog)" })
-    .where(eq(cardsTable.id, insertedCards[0].id));
+  await updateCard(insertedCards[0].id, userId, { back: "Anjing (dog)" });
   console.log("Card updated!");
 
-  await db.delete(decksTable).where(eq(decksTable.id, deck.id));
+  await deleteDeck(deck.id, userId);
   console.log("Deck (and its cards) deleted!");
 }
 

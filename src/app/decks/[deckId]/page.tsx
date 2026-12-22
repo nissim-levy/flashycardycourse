@@ -1,5 +1,10 @@
 import { auth } from "@clerk/nextjs/server";
-import { ArrowLeft } from "lucide-react";
+import {
+  ArrowDownZA,
+  ArrowLeft,
+  ArrowUpAZ,
+  GraduationCap,
+} from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -22,8 +27,10 @@ export const instant = false;
 
 export default async function DeckPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ deckId: string }>;
+  searchParams: Promise<{ sort?: string }>;
 }) {
   const { userId } = await auth();
 
@@ -31,7 +38,7 @@ export default async function DeckPage({
     redirect("/");
   }
 
-  const { deckId } = await params;
+  const [{ deckId }, { sort }] = await Promise.all([params, searchParams]);
   const parsedDeckId = Number(deckId);
 
   if (!Number.isInteger(parsedDeckId) || parsedDeckId <= 0) {
@@ -44,7 +51,9 @@ export default async function DeckPage({
     notFound();
   }
 
-  const cards = await getCardsByDeckId(deck.id, userId);
+  const sortOrder = sort === "desc" ? "desc" : "asc";
+  const nextSortOrder = sortOrder === "asc" ? "desc" : "asc";
+  const cards = await getCardsByDeckId(deck.id, userId, sortOrder);
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-6 py-8">
@@ -72,8 +81,26 @@ export default async function DeckPage({
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<Link href={`/decks/${deck.id}?sort=${nextSortOrder}`} />}
+              aria-label={`Sort cards ${nextSortOrder === "asc" ? "ascending (A to Z)" : "descending (Z to A)"}`}
+            >
+              {sortOrder === "asc" ? <ArrowUpAZ /> : <ArrowDownZA />}
+              {sortOrder === "asc" ? "A–Z" : "Z–A"}
+            </Button>
             <EditDeckDialog deck={deck} />
             <AddCardDialog deckId={deck.id} />
+            {cards.length > 0 && (
+              <Button
+                nativeButton={false}
+                render={<Link href={`/decks/${deck.id}/study`} />}
+              >
+                <GraduationCap />
+                Study
+              </Button>
+            )}
           </div>
         </div>
       </div>

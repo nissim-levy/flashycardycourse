@@ -21,8 +21,10 @@ import { updateDeckSchema } from "./schemas";
 
 export function EditDeckDialog({
   deck,
+  iconOnly = false,
 }: {
   deck: { id: number; name: string; description: string | null };
+  iconOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(deck.name);
@@ -65,10 +67,25 @@ export function EditDeckDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger render={<Button variant="outline" />}>
-        <Pencil />
-        Edit Deck
-      </DialogTrigger>
+      {iconOnly ? (
+        <DialogTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Edit deck"
+              title="Edit deck"
+            />
+          }
+        >
+          <Pencil />
+        </DialogTrigger>
+      ) : (
+        <DialogTrigger render={<Button variant="outline" />}>
+          <Pencil />
+          Edit Deck
+        </DialogTrigger>
+      )}
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Edit Deck</DialogTitle>
